@@ -1,89 +1,62 @@
 import React, { useEffect, useState } from "react";
-import { db, auth } from "../firebase/config";
+import { auth, db } from "../firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { Link } from "react-router-dom";
+import ChildCard from "../components/ChildCard";
 import { onAuthStateChanged } from "firebase/auth";
 
-const Dashboard = () => {
-  const [user, setUser] = useState(null);
+export default function Dashboard() {
   const [children, setChildren] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Wait for Firebase to load the logged-in user
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser) {
-        setUser(currentUser);
-        loadChildren(currentUser.uid);
-      } else {
-        // If no user, redirect to login
-        window.location.href = "/login";
-      }
-    });
+  const unsubscribe = onAuthStateChanged(auth, (user) => {
+    if (!user) return; // not logged in
 
-    return () => unsubscribe();
-  }, []);
-
-  const loadChildren = (parentId) => {
     const q = query(
       collection(db, "children"),
-      where("parentId", "==", parentId)
+      where("parentId", "==", user.uid)
     );
 
     onSnapshot(q, (snapshot) => {
-      const list = snapshot.docs.map((doc) => ({
+      const list = snapshot.docs.map(doc => ({
         id: doc.id,
-        ...doc.data(),
+        ...doc.data()
       }));
       setChildren(list);
       setLoading(false);
     });
-  };
+  });
 
-  if (loading) return <h2 style={{ padding: "20px" }}>Loading...</h2>;
+  return () => unsubscribe();
+}, []);
+
+
+  if (loading) return <h2>Loading...</h2>;
 
   return (
     <div style={{ padding: "20px" }}>
-      <h2>Your Children</h2>
+      <h1>Your Children</h1>
 
-      <button onClick={() => (window.location.href = "/add-child")}>
-        Add Child
-      </button>
+      <Link to="/add-child">
+        <button>Add Child</button>
+      </Link>
 
-      <div style={{ marginTop: "20px" }}>
-        {children.length === 0 && <p>No children added yet.</p>}
-
-        {children.map((child) => (
-          <div
-            key={child.id}
-            style={{
-              border: "1px solid #aaa",
-              padding: "10px",
-              marginBottom: "12px",
-              borderRadius: "8px",
-            }}
-          >
-            <h3>
-              {child.name} (Age {child.age})
-            </h3>
-            <p>
-              <b>Skill:</b> {child.skill}
-            </p>
-            <p>
-              <b>Interests:</b> {child.interests.join(", ")}
-            </p>
-
-            <button
-              onClick={() =>
-                (window.location.href = `/child/${child.id}`)
-              }
-            >
-              View Profile
-            </button>
-          </div>
-        ))}
+      <div style={styles.grid}>
+        {children.length > 0 ? (
+          children.map((child) => <ChildCard key={child.id} child={child} />)
+        ) : (
+          <p>No children added yet.</p>
+        )}
       </div>
     </div>
   );
-};
+}
 
-export default Dashboard;
+const styles = {
+  grid: {
+    marginTop: "20px",
+    display: "flex",
+    flexWrap: "wrap",
+  },
+};
